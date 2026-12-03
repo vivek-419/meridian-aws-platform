@@ -77,9 +77,6 @@ PYTHONPATH=scripts/ops .venv/bin/pytest scripts/ops/tests -v
 
 ---
 
-## Verification, Compliance & Proof
+## Verification & Proof
 
 - **[Live Proof & Screenshots](docs/evidence.md)** *(7 live AWS & app screenshots + test results)*
-- **[Threat Model (STRIDE)](docs/threat-model.md)**
-- **[Compliance Control Mapping (CIS / ISO 27001 / OWASP ASVS)](docs/compliance/control-mapping.md)**
-- **[VAPT Readiness Report](docs/compliance/vapt-readiness-report.md)**
