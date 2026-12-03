@@ -4,12 +4,12 @@ locals {
   state_bucket_name = "meridian-tfstate-${data.aws_caller_identity.current.account_id}-${var.region}"
 }
 
-#checkov:skip=CKV_AWS_144:Cross-region replication disabled to meet $20-30 total project cost guardrail
-#checkov:skip=CKV_AWS_145:Using AES256 SSE-S3 for bootstrap state bucket to avoid extra KMS monthly key cost
-#checkov:skip=CKV_AWS_18:Bootstrap state bucket has no separate access-logging bucket to avoid circular bootstrap dependency
-#checkov:skip=CKV2_AWS_62:Event notifications not required on Terraform state bucket
 resource "aws_s3_bucket" "tfstate" {
   bucket = local.state_bucket_name
+  #checkov:skip=CKV_AWS_144:Cross-region replication disabled to meet $20-30 total project cost guardrail
+  #checkov:skip=CKV_AWS_145:Using AES256 SSE-S3 for bootstrap state bucket to avoid extra KMS monthly key cost
+  #checkov:skip=CKV_AWS_18:Bootstrap state bucket has no separate access-logging bucket to avoid circular bootstrap dependency
+  #checkov:skip=CKV2_AWS_62:Event notifications not required on Terraform state bucket
 }
 
 resource "aws_s3_bucket_versioning" "tfstate" {
