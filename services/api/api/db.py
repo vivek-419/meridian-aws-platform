@@ -1,7 +1,7 @@
 import os
 from functools import lru_cache
 
-from sqlalchemy import create_engine
+from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -9,22 +9,24 @@ class Base(DeclarativeBase):
     pass
 
 
-def get_database_url() -> str:
+def get_database_url() -> str | URL:
     url = os.getenv("DATABASE_URL")
     if url:
         return url
-    host = os.getenv("DB_HOST", "localhost")
-    port = os.getenv("DB_PORT", "5432")
-    name = os.getenv("DB_NAME", "meridian")
-    user = os.getenv("DB_USER", "meridian")
-    password = os.getenv("DB_PASSWORD", "meridian")
-    return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
+    return URL.create(
+        drivername="postgresql+psycopg",
+        username=os.getenv("DB_USER", "meridian"),
+        password=os.getenv("DB_PASSWORD", "meridian"),
+        host=os.getenv("DB_HOST", "localhost"),
+        port=int(os.getenv("DB_PORT", "5432")),
+        database=os.getenv("DB_NAME", "meridian"),
+    )
 
 
 @lru_cache(maxsize=1)
 def get_engine():
     url = get_database_url()
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+    connect_args = {"check_same_thread": False} if isinstance(url, str) and url.startswith("sqlite") else {}
     return create_engine(url, pool_pre_ping=True, connect_args=connect_args)
 
 

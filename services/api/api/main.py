@@ -3,6 +3,7 @@ import logging
 import os
 import random
 import time
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -11,13 +12,35 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from api.auth import verify_cognito_token
-from api.db import get_db
+from api.db import Base, get_db, get_engine, get_session_local
 from api.models import Product, SalesSummary
 
 logger = logging.getLogger("meridian.api")
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
-app = FastAPI(title="Meridian Catalog & Reports API", version=os.getenv("GIT_SHA", "dev"))
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Ensure schema & initial catalog seed exist (useful after ephemeral runtime rebuilds)
+    engine = get_engine()
+    Base.metadata.create_all(bind=engine)
+    db = get_session_local()()
+    try:
+        if db.query(Product).count() == 0:
+            db.add_all(
+                [
+                    Product(sku="MED-KIT-01", name="Sterile Compliance Kit A", category="Medical", unit_price_cents=4500),
+                    Product(sku="MED-KIT-02", name="Cold-Chain Sensor Pack", category="Logistics", unit_price_cents=12900),
+                    Product(sku="AUDIT-LOG-01", name="Tamper-Evident Seal Bundle", category="Compliance", unit_price_cents=2900),
+                ]
+            )
+            db.commit()
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(title="Meridian Catalog & Reports API", version=os.getenv("GIT_SHA", "dev"), lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

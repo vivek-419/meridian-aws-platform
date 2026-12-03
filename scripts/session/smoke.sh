@@ -8,7 +8,7 @@ echo "==> Checking ${APP_URL}/api/health"
 curl -fsS "${APP_URL}/api/health" | grep -q '"healthy"'
 
 echo "==> Checking ${APP_URL}/api/catalog"
-curl -fsSI "${APP_URL}/api/catalog" | grep -qi "200"
+curl -fsS -D - -o /dev/null "${APP_URL}/api/catalog" | grep -qi "200"
 
 if [ -n "$ALB_DNS" ]; then
   echo "==> Verifying direct ALB origin lock returns 403..."
