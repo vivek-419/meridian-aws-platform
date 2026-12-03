@@ -1,0 +1,2 @@
+alert_emails                = ["you@example.com"]
+create_github_oidc_provider = false

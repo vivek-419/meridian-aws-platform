@@ -1,0 +1,90 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pull-requests: write
+  id-token: write
+
+jobs:
+  terraform-lint:
+    name: Terraform Lint & Security
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.2"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive infra/
+
+      - name: Terraform Validate
+        run: |
+          for dir in infra/*/; do
+            if [ -f "${dir}main.tf" ] || [ -f "${dir}versions.tf" ]; then
+              echo "Validating $dir"
+              terraform -chdir="$dir" init -backend=false -input=false
+              terraform -chdir="$dir" validate
+            fi
+          done
+
+      - name: Setup TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.66.0
+
+      - name: Init & Run TFLint
+        run: |
+          tflint --init --config=.tflint.hcl
+          for dir in infra/*/; do
+            if [ -f "${dir}main.tf" ] || [ -f "${dir}versions.tf" ]; then
+              echo "Linting $dir"
+              tflint --config="$(pwd)/.tflint.hcl" --chdir="$dir"
+            fi
+          done
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra/
+          framework: terraform
+          quiet: true
+          soft_fail: false
+
+  code-lint-and-test:
+    name: App Lint & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ruff Check
+        uses: astral-sh/ruff-action@v3
+        with:
+          args: "check ."
+
+      - name: ShellCheck
+        uses: ludeeus/action-shellcheck@master
+        with:
+          scandir: scripts
+
+      - name: Run Trivy FS Scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
