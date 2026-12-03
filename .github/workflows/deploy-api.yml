@@ -30,11 +30,11 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
-      - name: Build & push immutable image (${{ github.sha }})
+      - name: Build & push immutable image (${{ github.sha }}-${{ github.run_number }})
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
         run: |
-          IMAGE="${ECR_REGISTRY}/meridian-api:${GITHUB_SHA}"
+          IMAGE="${ECR_REGISTRY}/meridian-api:${GITHUB_SHA}-${GITHUB_RUN_NUMBER}"
           docker build --build-arg GIT_SHA="${GITHUB_SHA}" -t "$IMAGE" services/api
           docker push "$IMAGE"
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"

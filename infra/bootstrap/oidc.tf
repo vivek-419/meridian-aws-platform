@@ -135,14 +135,23 @@ data "aws_iam_policy_document" "gh_deploy_policy" {
   }
 
   statement {
+    sid    = "ECSTaskDefinitions"
+    effect = "Allow"
+    actions = [
+      "ecs:DescribeTaskDefinition",
+      "ecs:RegisterTaskDefinition"
+    ]
+    #checkov:skip=CKV_AWS_356:DescribeTaskDefinition and RegisterTaskDefinition require wildcard resource per AWS IAM docs
+    resources = ["*"]
+  }
+
+  statement {
     sid    = "ECSAndCodeDeploy"
     effect = "Allow"
     actions = [
       "ecs:DescribeServices",
-      "ecs:DescribeTaskDefinition",
       "ecs:DescribeTasks",
       "ecs:ListTasks",
-      "ecs:RegisterTaskDefinition",
       "ecs:RunTask",
       "ecs:UpdateService",
       "codedeploy:CreateDeployment",
@@ -184,6 +193,7 @@ data "aws_iam_policy_document" "gh_deploy_policy" {
     effect = "Allow"
     actions = [
       "lambda:GetFunction",
+      "lambda:GetFunctionConfiguration",
       "lambda:GetAlias",
       "lambda:PublishVersion",
       "lambda:UpdateAlias",
@@ -209,12 +219,19 @@ data "aws_iam_policy_document" "gh_deploy_policy" {
   }
 
   statement {
+    sid     = "CloudFrontList"
+    effect  = "Allow"
+    actions = ["cloudfront:ListDistributions"]
+    #checkov:skip=CKV_AWS_356:cloudfront:ListDistributions requires wildcard resource
+    resources = ["*"]
+  }
+
+  statement {
     sid    = "CloudFrontInvalidation"
     effect = "Allow"
     actions = [
       "cloudfront:CreateInvalidation",
-      "cloudfront:GetInvalidation",
-      "cloudfront:ListDistributions"
+      "cloudfront:GetInvalidation"
     ]
     resources = ["arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:distribution/*"]
   }
