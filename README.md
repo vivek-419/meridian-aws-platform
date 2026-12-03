@@ -31,3 +31,4 @@ CloudFront (Security Headers, Caching, OAC)
 - `observability/` — Grafana, Prometheus, Alertmanager, Loki, Tempo, Alloy, Vector, YACE
 - `scripts/` — Operational automation (`ops/`) and ephemeral session lifecycle (`session/`)
 - `docs/` — Architecture, threat model, ADRs (`decisions/`), runbooks, postmortems, and compliance mappings
+
