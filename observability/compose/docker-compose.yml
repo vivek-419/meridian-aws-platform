@@ -67,10 +67,17 @@ services:
   yace:
     image: ghcr.io/nerdswords/yet-another-cloudwatch-exporter:v0.61.2
     command: ["-config.file=/etc/yace/yace.yml"]
+    user: "0:0"
+    environment:
+      AWS_REGION: us-east-1
+      AWS_SDK_LOAD_CONFIG: "1"
+      AWS_SHARED_CREDENTIALS_FILE: /aws/credentials
+      AWS_CONFIG_FILE: /aws/config
     volumes:
       - ./yace.yml:/etc/yace/yace.yml:ro
+      - ${HOME}/.aws:/aws:ro
     ports:
-      - "5000:5000"
+      - "5001:5000"
     mem_limit: 256m
     restart: unless-stopped
 
