@@ -1,0 +1,61 @@
+apiVersion: v1alpha1
+discovery:
+  jobs:
+    - type: AWS/ApplicationELB
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: RequestCount
+          statistics: [Sum]
+        - name: HTTPCode_Target_5XX_Count
+          statistics: [Sum]
+        - name: TargetResponseTime
+          statistics: [p95]
+    - type: AWS/ECS
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: CPUUtilization
+          statistics: [Average]
+        - name: MemoryUtilization
+          statistics: [Average]
+    - type: AWS/RDS
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: CPUUtilization
+          statistics: [Average]
+        - name: DatabaseConnections
+          statistics: [Average]
+    - type: AWS/SQS
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: ApproximateNumberOfMessagesVisible
+          statistics: [Maximum]
+        - name: ApproximateAgeOfOldestMessage
+          statistics: [Maximum]
+    - type: AWS/Lambda
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: Invocations
+          statistics: [Sum]
+        - name: Errors
+          statistics: [Sum]
+        - name: Duration
+          statistics: [p95]
+    - type: AWS/ApiGateway
+      regions: [us-east-1]
+      period: 60
+      length: 300
+      metrics:
+        - name: Count
+          statistics: [Sum]
+        - name: 5XXError
+          statistics: [Sum]

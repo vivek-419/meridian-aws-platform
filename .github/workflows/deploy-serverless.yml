@@ -1,0 +1,48 @@
+name: Deploy Serverless
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/orders-lambda/**"
+      - ".github/workflows/deploy-serverless.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Package & Deploy Orders Lambdas
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::431182550599:role/meridian-gh-deploy
+          aws-region: us-east-1
+
+      - name: Package orders-lambda
+        run: |
+          mkdir -p dist
+          pip install -r services/orders-lambda/requirements.txt -t dist/
+          cp services/orders-lambda/*.py services/orders-lambda/schema.json dist/
+          (cd dist && zip -qr ../orders-lambda.zip .)
+
+      - name: Update Lambda code & publish versions
+        run: |
+          for fn in meridian-orders-api meridian-orders-worker; do
+            aws lambda update-function-code --function-name "$fn" --zip-file fileb://orders-lambda.zip
+            aws lambda wait function-updated --function-name "$fn"
+            NEW_VER=$(aws lambda publish-version --function-name "$fn" --query 'Version' --output text)
+            aws lambda update-alias --function-name "$fn" --name live --function-version "$NEW_VER"
+            echo "Updated $fn:live -> v$NEW_VER"
+          done

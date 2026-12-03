@@ -1,0 +1,40 @@
+{
+  "id": null,
+  "uid": "meridian-golden-signals",
+  "title": "Meridian Golden Signals & SLOs",
+  "tags": ["meridian", "slo"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "ALB Request Rate (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(rate(aws_applicationelb_request_count_sum[5m]))", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "ALB 5XX Error Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum(rate(aws_applicationelb_httpcode_target_5_xx_count_sum[5m]))", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "ALB p95 Latency (seconds)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "avg(aws_applicationelb_target_response_time_p95)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "ECS CPU Utilization (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [{ "expr": "avg by (dimension_ServiceName) (aws_ecs_cpuutilization_average)", "refId": "A" }]
+    }
+  ]
+}

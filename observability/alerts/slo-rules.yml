@@ -1,0 +1,41 @@
+groups:
+  - name: meridian_slo_burn_rate
+    rules:
+      # 99.5% availability SLO (error budget = 0.5% = 0.005)
+      - alert: MeridianAPIAvailabilityFastBurn
+        expr: |
+          (
+            sum(rate(aws_applicationelb_httpcode_target_5_xx_count_sum[5m]))
+            /
+            clamp_min(sum(rate(aws_applicationelb_request_count_sum[5m])), 1)
+          ) > (14.4 * 0.005)
+          and
+          (
+            sum(rate(aws_applicationelb_httpcode_target_5_xx_count_sum[1h]))
+            /
+            clamp_min(sum(rate(aws_applicationelb_request_count_sum[1h])), 1)
+          ) > (14.4 * 0.005)
+        for: 2m
+        labels:
+          severity: critical
+          service: meridian-api
+        annotations:
+          summary: "Fast error-budget burn on Meridian API (99.5% SLO)"
+
+      - alert: MeridianAPILatencySLOBreach
+        expr: avg(aws_applicationelb_target_response_time_p95) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          service: meridian-api
+        annotations:
+          summary: "Meridian API p95 latency exceeded 500ms SLO"
+
+      - alert: MeridianDLQNonEmpty
+        expr: max by (dimension_QueueName) (aws_sqs_approximate_number_of_messages_visible_maximum{dimension_QueueName=~".*-dlq"}) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: meridian-messaging
+        annotations:
+          summary: "Messages detected in Meridian DLQ"

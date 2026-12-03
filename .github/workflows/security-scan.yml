@@ -1,0 +1,44 @@
+name: Security Scan
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  prowler-and-trivy:
+    name: Prowler CIS & Trivy Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::431182550599:role/meridian-gh-scan
+          aws-region: us-east-1
+
+      - name: Run Trivy FS Scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: json
+          output: trivy-report.json
+
+      - name: Run Prowler (CIS AWS Foundations)
+        run: |
+          pip install prowler
+          prowler aws --compliance cis_2.0_aws --output-formats json-asff html --output-directory prowler-out || true
+
+      - name: Upload Security Reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-scan-reports
+          path: |
+            trivy-report.json
+            prowler-out/

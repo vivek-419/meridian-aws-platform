@@ -1,0 +1,68 @@
+name: Deploy Frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/frontend/**"
+      - ".github/workflows/deploy-frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Build & Deploy Next.js Static Site
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: services/frontend/package-lock.json
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::431182550599:role/meridian-gh-deploy
+          aws-region: us-east-1
+
+      - name: Build static export
+        working-directory: services/frontend
+        env:
+          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ vars.COGNITO_DOMAIN }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Upload hashed static assets (long TTL)
+        run: |
+          BUCKET="meridian-frontend-431182550599-us-east-1"
+          aws s3 sync services/frontend/out/_next/ "s3://${BUCKET}/_next/" \
+            --cache-control "public,max-age=31536000,immutable" \
+            --delete
+
+      - name: Upload HTML and non-hashed files last (no-cache)
+        run: |
+          BUCKET="meridian-frontend-431182550599-us-east-1"
+          aws s3 sync services/frontend/out/ "s3://${BUCKET}/" \
+            --exclude "_next/*" \
+            --cache-control "no-cache,no-store,must-revalidate" \
+            --delete
+
+      - name: Invalidate CloudFront non-hashed paths
+        run: |
+          DIST_ID=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Origins.Items[?Id=='s3-frontend']].Id | [0]" \
+            --output text)
+          if [ -n "$DIST_ID" ] && [ "$DIST_ID" != "None" ]; then
+            aws cloudfront create-invalidation \
+              --distribution-id "$DIST_ID" \
+              --paths "/index.html" "/orders*" "/reports*" "/status*" "/callback*"
+          fi

@@ -1,0 +1,62 @@
+name: Deploy API
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/api/**"
+      - ".github/workflows/deploy-api.yml"
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: Build, Migrate & Deploy ECS API
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::431182550599:role/meridian-gh-deploy
+          aws-region: us-east-1
+
+      - name: Login to ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build & push immutable image (${{ github.sha }})
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+        run: |
+          IMAGE="${ECR_REGISTRY}/meridian-api:${GITHUB_SHA}"
+          docker build --build-arg GIT_SHA="${GITHUB_SHA}" -t "$IMAGE" services/api
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Run Alembic migrations & update ECS services
+        run: |
+          CLUSTER="meridian-cluster"
+          for svc in meridian-api meridian-consumer; do
+            TD_ARN=$(aws ecs describe-services --cluster "$CLUSTER" --services "$svc" --query 'services[0].taskDefinition' --output text)
+            aws ecs describe-task-definition --task-definition "$TD_ARN" --query 'taskDefinition' > td.json
+            jq --arg IMG "$IMAGE" 'del(.taskDefinitionArn,.revision,.status,.requiresAttributes,.compatibilities,.registeredAt,.registeredBy) | .containerDefinitions[0].image = $IMG' td.json > td_new.json
+            NEW_TD=$(aws ecs register-task-definition --cli-input-json file://td_new.json --query 'taskDefinition.taskDefinitionArn' --output text)
+
+            if [ "$svc" = "meridian-api" ]; then
+              NET=$(aws ecs describe-services --cluster "$CLUSTER" --services "$svc" --query 'services[0].networkConfiguration' --output json)
+              TASK_ARN=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE \
+                --task-definition "$NEW_TD" --network-configuration "$NET" \
+                --overrides '{"containerOverrides":[{"name":"api","command":["alembic","upgrade","head"]}]}' \
+                --query 'tasks[0].taskArn' --output text)
+              aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$TASK_ARN"
+            fi
+
+            aws ecs update-service --cluster "$CLUSTER" --service "$svc" --task-definition "$NEW_TD"
+          done
+          aws ecs wait services-stable --cluster "$CLUSTER" --services meridian-api meridian-consumer

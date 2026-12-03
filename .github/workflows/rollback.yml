@@ -1,0 +1,56 @@
+name: Rollback Frontend
+
+on:
+  workflow_dispatch:
+    inputs:
+      git_ref:
+        description: "Git commit SHA or tag to roll back to"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  rollback:
+    name: Rollback Frontend to ${{ inputs.git_ref }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.git_ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: services/frontend/package-lock.json
+
+      - name: Configure AWS Credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::431182550599:role/meridian-gh-deploy
+          aws-region: us-east-1
+
+      - name: Build & sync target ref
+        working-directory: services/frontend
+        env:
+          NEXT_PUBLIC_COGNITO_DOMAIN: ${{ vars.COGNITO_DOMAIN }}
+          NEXT_PUBLIC_COGNITO_CLIENT_ID: ${{ vars.COGNITO_CLIENT_ID }}
+        run: |
+          npm ci
+          npm run build
+          BUCKET="meridian-frontend-431182550599-us-east-1"
+          aws s3 sync out/_next/ "s3://${BUCKET}/_next/" --cache-control "public,max-age=31536000,immutable"
+          aws s3 sync out/ "s3://${BUCKET}/" --exclude "_next/*" --cache-control "no-cache,no-store,must-revalidate" --delete
+
+      - name: Invalidate CloudFront
+        run: |
+          DIST_ID=$(aws cloudfront list-distributions \
+            --query "DistributionList.Items[?Origins.Items[?Id=='s3-frontend']].Id | [0]" \
+            --output text)
+          if [ -n "$DIST_ID" ] && [ "$DIST_ID" != "None" ]; then
+            aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths "/*"
+          fi
