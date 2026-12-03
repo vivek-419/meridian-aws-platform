@@ -38,7 +38,10 @@ data "aws_iam_policy_document" "gh_plan_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:${replace(var.github_repo, "/", "@*/")}@*:*"
+      ]
     }
   }
 }
@@ -94,7 +97,10 @@ data "aws_iam_policy_document" "gh_deploy_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:${replace(var.github_repo, "/", "@*/")}@*:*"
+      ]
     }
   }
 }
@@ -242,7 +248,10 @@ data "aws_iam_policy_document" "gh_scan_assume" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:${replace(var.github_repo, "/", "@*/")}@*:*"
+      ]
     }
   }
 }
